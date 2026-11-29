@@ -323,6 +323,23 @@ export function alertGraceMs(inst: Pick<InstanceRow, "advertInt">) {
   return (inst.advertInt * 3 + getSettings().alertGraceSec) * 1000;
 }
 
+/**
+ * How long no master waits while a member's agent is unreachable. That member may still hold the VIP, and agents
+ * report every 30 seconds, so this leaves room for two reports after a short connection drop or a server restart.
+ */
+export const UNREACHABLE_GRACE_MS = 60_000;
+
+/** Whether a member of the VIP has no live agent report, so its state is unknown. */
+function hasUnreachableMember(instanceId: string) {
+  const rows = db
+    .select({ reportedAt: instanceMembers.reportedAt, online: nodes.online })
+    .from(instanceMembers)
+    .innerJoin(nodes, eq(nodes.id, instanceMembers.nodeId))
+    .where(eq(instanceMembers.instanceId, instanceId))
+    .all();
+  return rows.some((r) => !r.online || !r.reportedAt);
+}
+
 /** Sends split brain and no master alerts once they lasted longer than the grace period. */
 export function checkAlerts(now = new Date()) {
   for (const inst of db.select().from(vrrpInstances).all()) {
@@ -356,7 +373,9 @@ export function checkAlerts(now = new Date()) {
         data: { ...instanceData(inst), node: list, count: names.length || null },
       });
     }
-    if (inst.noMasterSince && !inst.noMasterNotified && now.getTime() - inst.noMasterSince.getTime() >= grace) {
+    const noMasterFor = inst.noMasterSince ? now.getTime() - inst.noMasterSince.getTime() : 0;
+    const noMasterGrace = hasUnreachableMember(inst.id) ? Math.max(grace, UNREACHABLE_GRACE_MS) : grace;
+    if (inst.noMasterSince && !inst.noMasterNotified && noMasterFor >= noMasterGrace) {
       db.update(vrrpInstances).set({ noMasterNotified: true }).where(eq(vrrpInstances.id, inst.id)).run();
       emitEvent({
         type: "no_master",
