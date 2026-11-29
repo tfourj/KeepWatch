@@ -122,7 +122,8 @@ each. Simplified sends a short title and one line, with changes shown as `lb1 �
 left out. Channels can be limited to some clusters or nodes.
 
 **Split brain** is sent when more than one node holds a VIP, and **No master** when none does, once it lasted three
-advert intervals plus the extra delay in **Settings → General**. Repeated failovers of one VIP within the window set
+advert intervals plus the extra delay in **Settings → General**. While a node's agent is unreachable, No master waits
+at least a minute, since that node may still hold the VIP. Repeated failovers of one VIP within the window set
 there are sent as one message.
 
 Failed deliveries are retried up to 6 times. Each attempt is shown in **Events**, where you can also retry by hand.

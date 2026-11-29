@@ -142,6 +142,28 @@ describe("state tracking", () => {
     expect(newEvents().filter((e) => e.type === "master_restored")).toHaveLength(1);
   });
 
+  test("no master waits up to a minute while the master's agent is unreachable", () => {
+    handleStatus(a, status("MASTER", true));
+    handleStatus(b, status("BACKUP", false));
+    db.update(nodes).set({ online: false }).where(eq(nodes.id, a)).run();
+    handleNodeOffline(a);
+    checkAlerts(new Date(Date.now() + 30_000));
+    expect(newEvents().filter((e) => e.type === "no_master")).toHaveLength(0);
+    handleStatus(a, status("MASTER", true));
+    checkAlerts(new Date(Date.now() + 70_000));
+    expect(newEvents().map((e) => e.type)).not.toContain("no_master");
+    expect(newEvents().map((e) => e.type)).not.toContain("master_restored");
+  });
+
+  test("no master is sent after a minute if the agent stays unreachable", () => {
+    handleStatus(a, status("MASTER", true));
+    handleStatus(b, status("BACKUP", false));
+    db.update(nodes).set({ online: false }).where(eq(nodes.id, a)).run();
+    handleNodeOffline(a);
+    checkAlerts(new Date(Date.now() + 61_000));
+    expect(newEvents().filter((e) => e.type === "no_master")).toHaveLength(1);
+  });
+
   test("an offline master does not count, so the backup taking over is a failover", () => {
     handleStatus(a, status("MASTER", true));
     handleStatus(b, status("BACKUP", false));
