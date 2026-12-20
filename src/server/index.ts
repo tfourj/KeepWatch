@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { websocket } from "hono/bun";
+import { websocket } from "@hono/bun";
 import { bodyLimit } from "hono/body-limit";
 import { agentHub } from "./agents/hub";
 import { startReleaseChecks } from "./agents/releases";
