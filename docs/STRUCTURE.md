@@ -43,5 +43,6 @@ KeepWatch/
 ├── tests/                           bun test suites
 ├── scripts/                         README screenshot generator
 ├── docs/                            Configuration, build guide, versioning, database, screenshots and logo
+├── .github/dependabot.yml           Weekly dependency update pull requests
 └── .github/workflows/               build (checks, Docker image, server release), agent release
 ```
